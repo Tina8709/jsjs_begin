@@ -1,0 +1,59 @@
+name: Check Aliyun test connection
+
+# Deliberately check-only. No push trigger, upload, nginx change or site activation.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jiaxiang-test-deployment
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'Trickyres/jsjs_begin' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout this reviewed workflow version
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, pinned
+        with:
+          persist-credentials: false
+
+      - name: Test the six-video preservation rules
+        run: python3 -B -m unittest discover -s scripts -p 'test_aliyun_test_package.py' -v
+
+      - name: Check current media and build a test-only package
+        run: python3 -B scripts/build-aliyun-test.py --check-live-media --output "$RUNNER_TEMP/jiaxiang-test-check.tar.gz"
+
+      - name: Check restricted SSH connection (does not publish)
+        shell: bash
+        env:
+          TEST_SSH_KEY: ${{ secrets.ALIYUN_TEST_SSH_KEY }}
+          TEST_KNOWN_HOSTS: ${{ secrets.ALIYUN_TEST_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$TEST_SSH_KEY" && test -n "$TEST_KNOWN_HOSTS" || { echo 'Both repository secrets must be configured.'; exit 1; }
+          task_dir=$(mktemp -d "$RUNNER_TEMP/jiaxiang-ssh.XXXXXX")
+          trap 'rm -f -- "$task_dir/key" "$task_dir/known_hosts" "$task_dir/public" "$task_dir/status.json"; rmdir -- "$task_dir"' EXIT
+          umask 077
+          printf '%s\n' "$TEST_SSH_KEY" > "$task_dir/key"
+          printf '%s\n' "$TEST_KNOWN_HOSTS" > "$task_dir/known_hosts"
+          ssh-keygen -y -f "$task_dir/key" > "$task_dir/public"
+          test "$(ssh-keygen -lf "$task_dir/known_hosts" | awk '{print $2}')" = 'SHA256:/aNT52ACXwxcdxUXJU96yDgeGxHkiZsH9PmWmnaXrpc'
+          ssh -T -i "$task_dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -o KexAlgorithms=curve25519-sha256 -o HostKeyAlgorithms=ssh-ed25519 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$task_dir/known_hosts" \
+            jiaxiang-deploy@8.218.186.113 status > "$task_dir/status.json"
+          python3 - "$task_dir/status.json" <<'PY'
+          import json, sys
+          result = json.load(open(sys.argv[1]))
+          assert result['connection'] == 'ok'
+          assert result['account'] == 'jiaxiang-deploy'
+          assert result['deployment_enabled'] is False
+          print('Restricted connection OK. Publishing is still disabled.')
+          PY
+          printf '%s\n' '### Aliyun test check passed' '- Dedicated SSH connection verified.' '- Both HTML entries retain exactly six Aliyun video URLs.' '- No files uploaded. No website deployed.' >> "$GITHUB_STEP_SUMMARY"
