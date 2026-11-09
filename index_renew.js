@@ -1004,7 +1004,7 @@ function setupHomeRegistration() {
     if (monthLabel) monthLabel.textContent = `${month}月`;
     if (message) message.textContent = hasCurrentMonthActivities
       ? `${month}月活动报名已结束，后续敬请期待。`
-      : `${month}月活动敬请期待。`;
+      : `${month}月活动敬请期待！`;
     if (status) status.textContent = hasCurrentMonthActivities ? '已结束' : '待发布';
     if (summary) summary.textContent = available.length ? `${month}月 · ${available.length}场活动` : `${month}月活动报名`;
     // 即使所有报名已截止，也必须继续等待北京时间的下个月1日零点。
