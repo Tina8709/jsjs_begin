@@ -939,21 +939,42 @@ function setupHomeRegistration() {
   let selectedId = buttons.find(button => button.getAttribute('aria-pressed') === 'true')?.dataset.registrationSelect;
 
   let expiryTimer;
+  const beijingOffset = 8 * 60 * 60 * 1000;
+  const calendarAt = timestamp => {
+    const date = new Date(timestamp + beijingOffset);
+    return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
+  };
+  const monthKey = timestamp => {
+    const { year, month } = calendarAt(timestamp);
+    return `${year}-${month}`;
+  };
   const closingTime = item => {
     const value = item.dataset.registrationCloses || '';
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+08:00$/.test(value)) return NaN;
     return Date.parse(value);
   };
+  // 活动归属月份按活动日期判断，不按可能提前到上月的报名截止时间判断。
+  const activityMonth = item => {
+    const date = item.querySelector('time[datetime]')?.getAttribute('datetime');
+    if (!date) return monthKey(closingTime(item));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const timestamp = Date.parse(`${date}T00:00:00+08:00`);
+    if (!Number.isFinite(timestamp) || new Date(timestamp + beijingOffset).toISOString().slice(0, 10) !== date) return null;
+    return monthKey(timestamp);
+  };
   const refresh = () => {
     clearTimeout(expiryTimer);
     const now = Date.now();
+    const { year, month } = calendarAt(now);
+    const currentMonth = monthKey(now);
     let nextClose = Infinity;
-    let latestClose = -Infinity;
+    let hasCurrentMonthActivities = false;
     const available = [];
     items.forEach(item => {
       const closesAt = closingTime(item);
-      if (Number.isFinite(closesAt)) latestClose = Math.max(latestClose, closesAt);
-      if (!Number.isFinite(closesAt) || closesAt <= now) {
+      const belongsToCurrentMonth = activityMonth(item) === currentMonth;
+      if (belongsToCurrentMonth && Number.isFinite(closesAt)) hasCurrentMonthActivities = true;
+      if (!belongsToCurrentMonth || !Number.isFinite(closesAt) || closesAt <= now) {
         item.hidden = true;
         item.removeAttribute('href');
       } else {
@@ -977,17 +998,18 @@ function setupHomeRegistration() {
     section.classList.toggle('event-registration--empty', available.length === 0);
     if (picker) picker.hidden = available.length <= 1;
     if (emptyState) emptyState.hidden = available.length > 0;
-    if (latestClose > -Infinity) {
-      const month = new Date(latestClose + 8 * 60 * 60 * 1000).getUTCMonth() + 1;
-      const monthLabel = emptyState?.querySelector('[data-registration-empty-month]');
-      const message = emptyState?.querySelector('[data-registration-empty-message]');
-      if (monthLabel) monthLabel.textContent = `${month}月`;
-      if (message) message.textContent = `${month}月活动报名已结束，后续敬请期待。`;
-      if (summary) summary.textContent = available.length ? `${month}月 · ${available.length}场活动` : `${month}月活动报名`;
-    }
-    if (nextClose < Infinity) {
-      expiryTimer = setTimeout(refresh, Math.min(nextClose - now, 2147483647));
-    }
+    const monthLabel = emptyState?.querySelector('[data-registration-empty-month]');
+    const message = emptyState?.querySelector('[data-registration-empty-message]');
+    const status = emptyState?.querySelector('[data-registration-empty-status]');
+    if (monthLabel) monthLabel.textContent = `${month}月`;
+    if (message) message.textContent = hasCurrentMonthActivities
+      ? `${month}月活动报名已结束，后续敬请期待。`
+      : `${month}月活动敬请期待。`;
+    if (status) status.textContent = hasCurrentMonthActivities ? '已结束' : '待发布';
+    if (summary) summary.textContent = available.length ? `${month}月 · ${available.length}场活动` : `${month}月活动报名`;
+    // 即使所有报名已截止，也必须继续等待北京时间的下个月1日零点。
+    const nextMonth = Date.UTC(year, month, 1) - beijingOffset;
+    expiryTimer = setTimeout(refresh, Math.max(1, Math.min(Math.min(nextClose, nextMonth) - now, 2147483647)));
   };
 
   // 浏览器暂停后台计时器时，恢复页面后再核对一次截止时间。
@@ -995,6 +1017,7 @@ function setupHomeRegistration() {
     if (!document.hidden) refresh();
   });
   window.addEventListener('pageshow', refresh);
+  window.addEventListener('focus', refresh);
   buttons.forEach(button => button.addEventListener('click', () => {
     selectedId = button.dataset.registrationSelect;
     refresh();
@@ -1002,7 +1025,7 @@ function setupHomeRegistration() {
   list.addEventListener('click', event => {
     const item = event.target.closest('a[data-registration-id]');
     const closesAt = item && closingTime(item);
-    if (item && (!Number.isFinite(closesAt) || closesAt <= Date.now())) {
+    if (item && (activityMonth(item) !== monthKey(Date.now()) || !Number.isFinite(closesAt) || closesAt <= Date.now())) {
       event.preventDefault();
       refresh();
     }
