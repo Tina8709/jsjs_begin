@@ -1,0 +1,64 @@
+name: Publish reviewed Aliyun test site
+
+# main is the reviewed publication branch: obtain user approval before merging.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jiaxiang-test-deployment
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Trickyres/jsjs_begin' && github.ref == 'refs/heads/main' && github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      APPROVED_COMMIT: ${{ github.sha }}
+    steps:
+      - name: Check the reviewed main publication target
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$APPROVED_COMMIT" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = 'refs/heads/main'
+
+      - name: Checkout the approved version
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, pinned
+        with:
+          persist-credentials: false
+
+      - name: Verify package and failure restoration rules
+        run: python3 -B -m unittest discover -s scripts -p 'test_aliyun_test*.py' -v
+
+      - name: Build website with the six existing Aliyun video links
+        run: python3 -B scripts/build-aliyun-test.py --check-live-media --output "$RUNNER_TEMP/jiaxiang-reviewed-test.tar.gz"
+
+      - name: Publish only the reviewed test-site package
+        shell: bash
+        env:
+          TEST_SSH_KEY: ${{ secrets.ALIYUN_TEST_SSH_KEY }}
+          TEST_KNOWN_HOSTS: ${{ secrets.ALIYUN_TEST_KNOWN_HOSTS }}
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$TEST_SSH_KEY" && test -n "$TEST_KNOWN_HOSTS"
+          task_dir=$(mktemp -d "$RUNNER_TEMP/jiaxiang-publish.XXXXXX")
+          trap 'rm -f -- "$task_dir/key" "$task_dir/known_hosts" "$task_dir/public"; rmdir -- "$task_dir"' EXIT
+          umask 077
+          printf '%s\n' "$TEST_SSH_KEY" | tr -d '\r' > "$task_dir/key"
+          printf '%s\n' "$TEST_KNOWN_HOSTS" | tr -d '\r' > "$task_dir/known_hosts"
+          ssh-keygen -y -f "$task_dir/key" > "$task_dir/public"
+          python3 -B scripts/publish-aliyun-test.py \
+            --archive "$RUNNER_TEMP/jiaxiang-reviewed-test.tar.gz" \
+            --approved-commit "$APPROVED_COMMIT" \
+            --require-current-main \
+            --key "$task_dir/key" --known-hosts "$task_dir/known_hosts"
+          printf '%s\n' '### Reviewed test-site publication passed' "- Commit: $APPROVED_COMMIT" '- Scope: https://test.djjxzn.cn/' '- All six existing Aliyun video links retained.' '- Formal domain and DNS unchanged by this workflow.' >> "$GITHUB_STEP_SUMMARY"

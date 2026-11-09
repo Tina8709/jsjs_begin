@@ -75,7 +75,7 @@ class TestVideoPreservation(unittest.TestCase):
         self.assertIn('StrictHostKeyChecking=yes', workflow)
         self.assertNotRegex(workflow, r'(?m)^\s*(scp|rsync|systemctl|nginx)\s')
         self.assertIn('jiaxiang-deploy@8.218.186.113 status', workflow)
-        self.assertIn("result['deployment_enabled'] is False", workflow)
+        self.assertIn("isinstance(result['deployment_enabled'], bool)", workflow)
 
 
 if __name__ == '__main__':

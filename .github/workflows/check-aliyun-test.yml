@@ -22,8 +22,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test the six-video preservation rules
-        run: python3 -B -m unittest discover -s scripts -p 'test_aliyun_test_package.py' -v
+      - name: Test the package and release restoration rules
+        run: python3 -B -m unittest discover -s scripts -p 'test_aliyun_test*.py' -v
 
       - name: Check current media and build a test-only package
         run: python3 -B scripts/build-aliyun-test.py --check-live-media --output "$RUNNER_TEMP/jiaxiang-test-check.tar.gz"
@@ -39,8 +39,8 @@ jobs:
           task_dir=$(mktemp -d "$RUNNER_TEMP/jiaxiang-ssh.XXXXXX")
           trap 'rm -f -- "$task_dir/key" "$task_dir/known_hosts" "$task_dir/public" "$task_dir/status.json"; rmdir -- "$task_dir"' EXIT
           umask 077
-          printf '%s\n' "$TEST_SSH_KEY" > "$task_dir/key"
-          printf '%s\n' "$TEST_KNOWN_HOSTS" > "$task_dir/known_hosts"
+          printf '%s\n' "$TEST_SSH_KEY" | tr -d '\r' > "$task_dir/key"
+          printf '%s\n' "$TEST_KNOWN_HOSTS" | tr -d '\r' > "$task_dir/known_hosts"
           ssh-keygen -y -f "$task_dir/key" > "$task_dir/public"
           test "$(ssh-keygen -lf "$task_dir/known_hosts" | awk '{print $2}')" = 'SHA256:/aNT52ACXwxcdxUXJU96yDgeGxHkiZsH9PmWmnaXrpc'
           ssh -T -i "$task_dir/key" \
@@ -53,7 +53,7 @@ jobs:
           result = json.load(open(sys.argv[1]))
           assert result['connection'] == 'ok'
           assert result['account'] == 'jiaxiang-deploy'
-          assert result['deployment_enabled'] is False
-          print('Restricted connection OK. Publishing is still disabled.')
+          assert isinstance(result['deployment_enabled'], bool)
+          print('Restricted connection OK. Server publication configured: ' + str(result['deployment_enabled']))
           PY
           printf '%s\n' '### Aliyun test check passed' '- Dedicated SSH connection verified.' '- Both HTML entries retain exactly six Aliyun video URLs.' '- No files uploaded. No website deployed.' >> "$GITHUB_STEP_SUMMARY"
