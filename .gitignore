@@ -1,2 +1,5 @@
 # Review previews, screenshots, records, and helper scripts are local only.
 /review-drafts/
+
+# Temporary scripts, exports, and working files stay local.
+/tmp/

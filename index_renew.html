@@ -68,12 +68,12 @@
         </button>
       </section>
 
-      <section class="home-registration event-registration event-registration--multiple" aria-labelledby="activityRegistrationTitle">
+      <section class="home-registration event-registration event-registration--empty" aria-labelledby="activityRegistrationTitle">
         <div class="event-registration__head">
           <h3 class="event-registration__heading" id="activityRegistrationTitle">活动报名</h3>
-          <span class="event-registration__summary" data-registration-summary>10月 · 3场活动</span>
+          <span class="event-registration__summary" data-registration-summary>本月活动报名</span>
         </div>
-        <div class="event-registration__picker" aria-label="选择报名活动日期">
+        <div class="event-registration__picker" aria-label="选择报名活动日期" hidden>
           <button type="button" class="event-registration__day" data-registration-select="plant" aria-pressed="true" aria-controls="homeRegistrationPlant" aria-label="10月14日，白领绿植手工活动">14日</button>
           <button type="button" class="event-registration__day" data-registration-select="chongyang" aria-pressed="false" aria-controls="homeRegistrationChongyang" aria-label="10月16日，重阳敬老主题活动">16日</button>
           <button type="button" class="event-registration__day" data-registration-select="osmanthus" aria-pressed="false" aria-controls="homeRegistrationOsmanthus" aria-label="10月27日，金桂节主题活动">27日</button>
@@ -81,7 +81,7 @@
         <div class="event-registration__list" aria-live="polite" aria-atomic="true">
           <!-- 每场活动只写一份链接；日期和时间在单活动模式显示。 -->
           <!-- 未单独指定报名截止时间时，以活动开始时间关闭网站报名入口。 -->
-          <a id="homeRegistrationPlant" class="event-registration__card" href="https://f.wps.cn/g/XqX8hSU4/" target="_blank" rel="noopener noreferrer" data-registration-id="plant" data-registration-closes="2026-10-14T12:00:00+08:00" aria-label="报名白领绿植手工活动">
+          <a id="homeRegistrationPlant" class="event-registration__card" href="https://f.wps.cn/g/XqX8hSU4/" target="_blank" rel="noopener noreferrer" data-registration-id="plant" data-registration-closes="2026-10-14T12:00:00+08:00" aria-label="报名白领绿植手工活动" hidden>
             <span class="event-registration__date"><time datetime="2026-10-14"><strong>10月14日</strong></time></span>
             <span class="event-registration__copy"><strong class="event-registration__title">白领绿植手工活动</strong><small class="event-registration__meta">12:00–13:00</small></span>
             <span class="event-registration__status">立即报名</span>
@@ -99,10 +99,10 @@
             <span class="event-registration__status">立即报名</span>
             <span class="event-registration__arrow" aria-hidden="true">›</span>
           </a>
-          <div class="event-registration__card event-registration__empty" role="status" hidden>
-            <span class="event-registration__date" aria-hidden="true"><strong data-registration-empty-month>10月</strong></span>
-            <span class="event-registration__copy"><strong class="event-registration__title" data-registration-empty-message>10月活动报名已结束，后续敬请期待。</strong></span>
-            <span class="event-registration__status">已结束</span>
+          <div class="event-registration__card event-registration__empty" role="status">
+            <span class="event-registration__date" aria-hidden="true"><strong data-registration-empty-month>本月</strong></span>
+            <span class="event-registration__copy"><strong class="event-registration__title" data-registration-empty-message>本月活动敬请期待。</strong></span>
+            <span class="event-registration__status" data-registration-empty-status>待发布</span>
           </div>
         </div>
       </section>
@@ -565,6 +565,6 @@
   <script src="activity-album-files.js?v=20260907-albums"></script>
   <script src="activity-albums.js?v=20260908-album-covers"></script>
   <script src="activity-upload.config.js?v=20260907-activity-upload"></script>
-  <script src="index_renew.js?v=20261023-original-video-restored"></script>
+  <script src="index_renew.js?v=20261109-registration-month"></script>
 </body>
 </html>
