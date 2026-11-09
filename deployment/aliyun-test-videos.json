@@ -1,0 +1,12 @@
+{
+  "base_url": "https://test.djjxzn.cn/media/videos/",
+  "source_origin": "https://pub-5b68038effd440158246813da8ca7cec.r2.dev",
+  "videos": [
+    {"source_name": "滨江路线.mp4", "filename": "riverside-route-a8b650683d9d.mp4", "bytes": 57768907},
+    {"source_name": "运动会.m4v", "filename": "community-sports-meet-fec9925f2b48.mp4", "bytes": 93638007},
+    {"source_name": "跟着书记去串门-南外滩大展宏图.mp4", "filename": "secretary-visit-south-bund-da5ffe5b8e71.mp4", "bytes": 260872315},
+    {"source_name": "稼园治理-WALK.mp4", "filename": "community-governance-walk-d5e5e8262a96.mp4", "bytes": 26276866},
+    {"source_name": "20250516-多稼历史建筑概要.mp4", "filename": "historic-buildings-20250516-9ae6d9add8af.mp4", "bytes": 259230910},
+    {"source_name": "2026-newyear.mp4", "filename": "newyear-2026-c4058d5d9467.mp4", "bytes": 58828009}
+  ]
+}
