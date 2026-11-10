@@ -76,11 +76,25 @@ def read_policy(path):
     rows = policy['videos']
     if policy['base_url'] != 'https://test.djjxzn.cn/media/videos/' or len(rows) != 6:
         raise ValueError('Invalid server media policy')
+    if policy.get('playback_base_path', '/media/videos/') != '/media/videos/':
+        raise ValueError('Invalid server playback path')
     if len({row['filename'] for row in rows}) != 6:
         raise ValueError('Duplicate media policy entry')
     if any(not re.fullmatch(r'[a-z0-9-]+\.mp4', row['filename']) or not isinstance(row['bytes'], int) or row['bytes'] <= 0 for row in rows):
         raise ValueError('Invalid media filename or size')
     return policy
+
+
+def validate_media_urls(urls, policy):
+    canonical = {'/media/videos/' + row['filename'] for row in policy['videos']}
+    legacy = {policy['base_url'] + row['filename'] for row in policy['videos']}
+    # Keep old reviewed packages valid during the receiver upgrade; never mix formats.
+    if not isinstance(urls, list) or len(urls) != 6 or any(not isinstance(url, str) for url in urls):
+        raise ValueError('Package media differs from the server policy')
+    expected = set(urls)
+    if expected != canonical and expected != legacy:
+        raise ValueError('Package media differs from the server policy')
+    return expected
 
 
 def unpack(archive_path, destination, commit, policy):
@@ -101,13 +115,11 @@ def unpack(archive_path, destination, commit, policy):
             raise ValueError('Missing or oversized manifest')
         manifest = json.loads(archive.extractfile(members[0]).read())
         files = manifest.get('files')
-        expected_media = {policy['base_url'] + row['filename'] for row in policy['videos']}
+        expected_media = validate_media_urls(manifest.get('media_urls'), policy)
         if manifest.get('schema') != 1 or manifest.get('scope') != 'test.djjxzn.cn only' or manifest.get('commit') != commit:
             raise ValueError('Package commit/scope does not match approval')
         if not isinstance(files, dict) or not files or set(names[1:]) != set(files):
             raise ValueError('Manifest and archive file list differ')
-        if len(manifest.get('media_urls', [])) != 6 or set(manifest['media_urls']) != expected_media:
-            raise ValueError('Package media differs from the server policy')
         if any(not allowed_name(name) or not isinstance(digest, str) or not re.fullmatch('[0-9a-f]{64}', digest) for name, digest in files.items()):
             raise ValueError('Invalid website filename or hash')
         if not {'index.html', 'index_renew.html'} <= set(files):

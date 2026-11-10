@@ -73,7 +73,7 @@ class TestRelease(unittest.TestCase):
             patch.object(release, 'switch', fake_switch).start()
         self.layout = release.Layout(self.releases, self.current, self.state, self.media, self.policy_path)
         self.commit = 'a' * 40
-        videos = ''.join('<button data-activity-video="' + self.policy['base_url'] + row['filename'] + '"></button>' for row in self.policy['videos'])
+        videos = ''.join('<button data-activity-video="' + self.policy['playback_base_path'] + row['filename'] + '"></button>' for row in self.policy['videos'])
         html = ('<!doctype html><link rel="stylesheet" href="app.css"><script src="app.js"></script>' + videos).encode()
         self.files = {'index.html': html, 'index_renew.html': html, 'app.js': b'console.log("ok")',
                       'app.css': b'body{color:black}', 'assets/photo.png': b'picture'}
@@ -81,7 +81,7 @@ class TestRelease(unittest.TestCase):
     def archive(self, change_manifest=None, extra=None, change_file=None):
         files = dict(self.files)
         manifest = {'schema': 1, 'scope': 'test.djjxzn.cn only', 'commit': self.commit,
-                    'media_urls': [self.policy['base_url'] + row['filename'] for row in self.policy['videos']],
+                    'media_urls': [self.policy['playback_base_path'] + row['filename'] for row in self.policy['videos']],
                     'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
         if change_manifest:
             change_manifest(manifest)
@@ -118,6 +118,22 @@ class TestRelease(unittest.TestCase):
         self.assertEqual((self.old / 'index.html').read_bytes(), b'previous reviewed page')
         self.assertEqual(len(list(self.state.glob('release-*.json'))), 1)
         self.assertFalse(list(self.state.glob('*.tar.gz')))
+
+    def test_old_absolute_packages_remain_compatible_during_upgrade(self):
+        for name in ['index.html', 'index_renew.html']:
+            self.files[name] = self.files[name].replace(b'data-activity-video="/media/videos/',
+                ('data-activity-video="' + self.policy['base_url']).encode())
+        legacy = [self.policy['base_url'] + row['filename'] for row in self.policy['videos']]
+        result = release.publish(self.archive(change_manifest=lambda m: m.update(media_urls=legacy)), self.layout, lambda *args: None)
+        self.assertEqual(result['status'], 'published')
+        self.assertEqual({p.name: p.read_bytes() for p in self.media.iterdir()}, self.media_before)
+
+    def test_mixed_absolute_and_relative_links_are_rejected(self):
+        def mixed(manifest):
+            manifest['media_urls'][0] = self.policy['base_url'] + self.policy['videos'][0]['filename']
+        with self.assertRaisesRegex(ValueError, 'media differs'):
+            release.publish(self.archive(change_manifest=mixed), self.layout)
+        self.assert_intact()
 
     def test_online_failure_restores_previous_release_and_preserves_media(self):
         def fail(*args):

@@ -50,11 +50,14 @@ def load_policy():
         raise ValueError('Exactly six unique reviewed videos are required')
     if policy['base_url'] != 'https://test.djjxzn.cn/media/videos/':
         raise ValueError('Unexpected test media origin')
+    if policy['playback_base_path'] != '/media/videos/':
+        raise ValueError('Unexpected playback path')
     return policy
 
 
 def rewrite_videos(html, policy):
-    by_old = {row['source_name']: policy['base_url'] + row['filename'] for row in policy['videos']}
+    by_old = {row['source_name']: policy['playback_base_path'] + row['filename'] for row in policy['videos']}
+    legacy = {policy['base_url'] + row['filename']: by_old[row['source_name']] for row in policy['videos']}
     canonical = set(by_old.values())
     changed = []
 
@@ -62,6 +65,8 @@ def rewrite_videos(html, policy):
         original = match[2]
         if original in canonical:
             target = original
+        elif original in legacy:
+            target = legacy[original]
         else:
             url = urlsplit(original)
             origin = urlsplit(policy['source_origin'])
@@ -117,7 +122,7 @@ def build(output):
         raise ValueError('Artifact exceeds reviewed size limits')
     if subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', *sorted(required)], cwd=ROOT).returncode:
         raise ValueError('Website working files differ from HEAD; review and commit them first')
-    manifest = {'schema': 1, 'commit': commit, 'scope': 'test.djjxzn.cn only', 'media_urls': [policy['base_url'] + row['filename'] for row in policy['videos']], 'files': {name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())}}
+    manifest = {'schema': 1, 'commit': commit, 'scope': 'test.djjxzn.cn only', 'media_urls': [policy['playback_base_path'] + row['filename'] for row in policy['videos']], 'files': {name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())}}
     manifest_bytes = json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode('utf-8')
     output = Path(output).resolve()
     if output.exists():

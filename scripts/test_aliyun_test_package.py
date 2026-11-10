@@ -4,6 +4,7 @@ import json
 import re
 import unittest
 from pathlib import Path
+from urllib.parse import urljoin
 
 spec = importlib.util.spec_from_file_location('aliyun_test_builder', Path(__file__).with_name('build-aliyun-test.py'))
 builder = importlib.util.module_from_spec(spec)
@@ -22,13 +23,33 @@ class TestVideoPreservation(unittest.TestCase):
             parser = builder.References()
             parser.feed(result)
             self.assertEqual(len(parser.videos), 6)
-            self.assertTrue(all(url.startswith(self.policy['base_url']) for url in parser.videos))
+            self.assertTrue(all(url.startswith('/media/videos/') for url in parser.videos))
+            self.assertFalse(any('test.djjxzn.cn' in url for url in parser.videos))
             # Non-video content is identical, not a copied old snapshot of the site.
             self.assertEqual(builder.ATTRIBUTE.sub('[VIDEO]', original), builder.ATTRIBUTE.sub('[VIDEO]', result))
 
     def test_repeat_conversion_is_idempotent(self):
         converted = builder.rewrite_videos(self.html, self.policy)
         self.assertEqual(builder.rewrite_videos(converted, self.policy), converted)
+
+    def test_old_aliyun_absolute_links_become_same_site_paths(self):
+        converted = builder.rewrite_videos(self.html, self.policy)
+        legacy = converted.replace('data-activity-video="/media/videos/', 'data-activity-video="' + self.policy['base_url'])
+        self.assertEqual(builder.rewrite_videos(legacy, self.policy), converted)
+
+    def test_video_paths_follow_test_and_both_formal_hostnames(self):
+        converted = builder.rewrite_videos(self.html, self.policy)
+        parser = builder.References()
+        parser.feed(converted)
+        for host in ['test.djjxzn.cn', 'djjxzn.cn', 'www.djjxzn.cn']:
+            for path in parser.videos:
+                self.assertEqual(urljoin('https://' + host + '/any/page', path), 'https://' + host + path)
+
+    def test_bad_same_site_paths_are_rejected(self):
+        original = builder.ATTRIBUTE.search(self.html)[2]
+        for path in ['/media/videos/../secret.mp4', '//attacker.example/video.mp4', '/media/videos/unknown.mp4']:
+            with self.assertRaises(ValueError):
+                builder.rewrite_videos(self.html.replace(original, path), self.policy)
 
     def test_missing_video_fails_closed(self):
         missing = builder.ATTRIBUTE.sub('', self.html, count=1)

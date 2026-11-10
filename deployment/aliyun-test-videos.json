@@ -1,5 +1,6 @@
 {
   "base_url": "https://test.djjxzn.cn/media/videos/",
+  "playback_base_path": "/media/videos/",
   "source_origin": "https://pub-5b68038effd440158246813da8ca7cec.r2.dev",
   "videos": [
     {"source_name": "滨江路线.mp4", "filename": "riverside-route-a8b650683d9d.mp4", "bytes": 57768907},
